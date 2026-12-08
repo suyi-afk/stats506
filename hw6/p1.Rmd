@@ -1,0 +1,89 @@
+----
+title: Problem 1
+----
+
+# Problem 1: Rcpp - Sample Skewness
+
+For a numerical vector $x=\left(x_1,x_2,\ldots,x_n\right)$, the sample skewness is defined as
+
+$$ g_1=\frac{\frac{1}{n}\sum_{i=1}^{n}(x_i-\bar{x})^3}{\left(\frac{1}{n}\sum_{i=1}^{n}(x_i-\bar{x})^2\right)^{3/2}} $$
+
+where $\bar{x}$ is the sample mean.
+
+a. Function `C_skewness`, the implementation of the skewness calculation in C++.
+
+```{r}
+library(Rcpp)
+```
+
+```{r}
+#' Calculate sample skewness using C++
+#'
+#' @param vector A numeric vector
+#' @return The sample skewness
+cppFunction("
+double C_skewness(NumericVector vector) {
+  auto len = vector.length();
+  double sum = 0, sum2 = 0, sum3 = 0, mean, n = len;
+  for (auto val: vector) sum += val;
+  mean = sum / n;
+  for (auto val: vector) {
+    auto diff = val - mean;
+    auto square = diff * diff;
+    auto cube = square * diff;
+    sum2 += square;
+    sum3 += cube;
+  }
+  return sqrt(n) * sum3 / pow(sum2, 1.5);
+}")
+```
+
+b. Function `R_skewness`, the implementation of the skewness calculation in R.
+
+```{r}
+#' Calculate skewness of a vector using R
+#' 
+#' @param vector A numeric vector
+#' @return The skewness of the vector
+R_skewness <- function (vector) {
+  m <- mean(vector)
+  n <- length(vector)
+  diff <- vector - m
+  square <- diff * diff
+  cube <- square * diff
+  return (sqrt(n) * sum(cube) / (sum(square)^(3/2)))
+}
+```
+
+c. Verify that the two functions give the same result.
+
+```{r}
+set.seed(506)
+sample <- rnorm(1000)
+```
+
+```{r}
+c_result <- C_skewness(sample)
+r_result <- R_skewness(sample)
+all.equal(c_result, r_result)
+```
+
+d. Compare the performance of the two functions.
+
+```{r}
+library(microbenchmark)
+library(dplyr)
+```
+
+```{r}
+lapply(c(1000, 100000, 1000000), function(size) {
+  set.seed(506)
+  data <- rnorm(size)
+  microbenchmark(C = C_skewness(data), R = R_skewness(data)) %>% group_by(expr) %>% summarise(mean=mean(time) / 1e9, size = size)
+}) %>% bind_rows()
+```
+
+Based on the comparison above, we observe a 4x to 7x speedup when using C++ to calculate skewness.
+And larger sample sizes generally lead to greater speedups.
+Therefore, for performance-critical applications, it may be worthwhile to implement certain calculation heavy algorithms using C++.
+

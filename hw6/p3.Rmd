@@ -1,0 +1,143 @@
+
+```{r}
+library(lme4)
+library(ggplot2)
+library(dplyr)
+library(parallel)
+```
+
+## Data initialize
+
+```{r}
+source('ps06q3.R')
+cols <- c("country", "completed_course", "prior_gpa", "forum_posts", "quiz_attempts", "device_type")
+by_country <- split(df[, cols], df$country)
+by_country <- by_country[order(sapply(by_country, nrow), decreasing = TRUE)]
+countries <- names(by_country)
+rm(df)
+```
+
+Standardize predictors
+
+```{r}
+preds <- c("prior_gpa", "forum_posts", "quiz_attempts")
+by_country <- lapply(by_country, function(sub_df) {
+  sub_df[preds] <- lapply(sub_df[preds], function(x) as.numeric(scale(x)))
+  sub_df
+})
+```
+
+## Fit models serially
+
+```{r}
+fit_country <- function(sub_df) {
+  t_run <- system.time({
+    fit <- glmer(
+      completed_course ~ prior_gpa + forum_posts + quiz_attempts + (1 | device_type),
+      data = sub_df,
+      family = binomial()
+    )
+  })
+  list(model = fit, time = t_run)
+}
+
+total_time_serial <- system.time({
+  result_serial <- lapply(by_country, fit_country)
+})
+
+time_serial <- setNames(lapply(countries, function(country)result_serial[[country]]$time), countries)
+models_serial <- setNames(lapply(countries, function(country)result_serial[[country]]$model), countries)
+time_serial
+```
+
+## Extract forum post coefficients
+
+```{r}  
+forum_posts_coef <- bind_rows(lapply(countries, function(country) {
+  model <- setNames(models_serial, countries)[[country]]
+  s <- summary(model)$coefficients["forum_posts", ]
+  estimate <- s["Estimate"]
+  se  <- s["Std. Error"]
+  list(
+    country = country,
+    n = nobs(model),
+    est = estimate,
+    ci_low = estimate - 1.96 * se,
+    ci_high = estimate + 1.96 * se
+  )
+})) %>% arrange(desc(n))
+```
+
+```{r}
+ggplot(forum_posts_coef, aes(x = factor(country, levels = country), y = est)) +
+  geom_point(size = 3) +
+  geom_errorbar(aes(ymin = ci_low, ymax = ci_high), width = 0.2) +
+  labs(x = "Country", y = "Estimate (95% CI)", title = "Effect of Forum Posts on Course Completion") +
+  theme_minimal()
+```
+
+## Fit models in parallel
+
+```{r}
+fit_country_fast <- function(sub_df) {
+  t_run <- system.time({
+    fit <- glmer(
+      completed_course ~ prior_gpa + forum_posts + quiz_attempts + (1 | device_type),
+      data = sub_df,
+      family = binomial(),
+      nAGQ = 1L,
+      control = glmerControl(
+        optimizer = "nloptwrap", # 替代默认的 bobyqa + Nelder_Mead 双阶段
+        calc.derivs = FALSE      # 跳过拟合完成后的 Hessian/梯度数值求导
+      )
+    )
+  })
+  list(model = fit, time = t_run)
+}
+
+total_time_parallel <- system.time({
+  cl <- makeCluster(3)
+  clusterExport(cl, c("fit_country_fast"))
+  clusterEvalQ(cl, library(lme4))
+  result_parallel <- parLapply(cl, by_country, fit_country_fast)
+  stopCluster(cl)
+
+  models_parallel <- lapply(result_parallel, function(x) x$model)
+  coefs_parallel <- sapply(models_parallel, fixef)
+})
+
+time_parallel <- setNames(lapply(countries, function(country)result_parallel[[country]]$time), countries)
+models_parallel <- setNames(lapply(countries, function(country)result_parallel[[country]]$model), countries)
+```
+
+## Compare methods
+
+```{r}
+time_extract_serial <- system.time({
+  coefs_serial <- sapply(models_serial, fixef)
+})
+
+all.equal(coefs_parallel, coefs_serial)
+all.equal(coefs_parallel, coefs_serial, tolerance = 1e-4)
+```
+
+```{r}
+rbind(
+  serial = total_time_serial + time_extract_serial,
+  parallel = total_time_parallel
+)
+
+speedup <- (total_time_serial + time_extract_serial)[3] /
+  total_time_parallel[3]
+
+reduction <- (1 - 1 / speedup) * 100
+
+speedup
+reduction
+```
+
+
+Running the models serially took about 398.66 seconds in total.
+Switching to `nloptwrap` with `calc.derivs = FALSE` and 3-core parallel execution reduced the running time to 108.94 seconds, which is a 72.67% reduction.
+
+The optimized method is about 3.66 times faster than the serial method. The mean relative difference of coefficients is 3.31102e-06, which is very small. The coefficients are also consistent within a tolerance of 1e-4.

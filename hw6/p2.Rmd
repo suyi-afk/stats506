@@ -1,0 +1,212 @@
+----
+title: Problem 2
+----
+
+# Problem 2 - Expanding on waldCI
+
+
+a. Write a class bootstrapWaldCI that produces a CI using bootstrap and inherits from waldCI.
+
+```{r}
+library(stats)
+library(parallel)
+```
+
+```{r}
+source('waldCI.R')
+```
+
+```{r}
+#' S4 Class Representing a Bootstrap Wald Confidence Interval
+#'
+#' Inherits from `waldCI` and stores the inputs and configuration used to
+#' compute the bootstrap standard error and Wald interval.
+#'
+#' @slot lb Numeric scalar lower bound (inherited from `waldCI`).
+#' @slot ub Numeric scalar upper bound (inherited from `waldCI`).
+#' @slot mean Numeric scalar point estimate from the original data (inherited from `waldCI`).
+#' @slot sterr Numeric scalar bootstrap standard error (inherited from `waldCI`).
+#' @slot level Numeric scalar confidence level in (0, 1) (inherited from `waldCI`).
+#' @slot data Dataset used for bootstrap resampling.
+#' @slot func Function computing the statistic of interest on a dataset.
+#' @slot reps Numeric scalar number of bootstrap replicates.
+#' @slot compute Character scalar indicating `"serial"` or `"parallel"` execution.
+setClass(
+  "bootstrapWaldCI",
+  contains = "waldCI",
+  slots = c(
+    data = "ANY",
+    func = "function",
+    reps = "numeric",
+    compute = "character"
+  )
+)
+```
+
+```{r}
+#' Compute Point Estimate and Bootstrap Standard Error
+#'
+#' Internal helper that draws `reps` bootstrap samples with replacement in
+#' serial (`lapply`) or parallel (`makeCluster` / `parLapply`) mode and
+#' returns the original-sample point estimate alongside the bootstrap SE.
+#'
+#' @param data Dataset passed to `func` on each bootstrap replicate.
+#' @param func Function taking a dataset and returning a numeric statistic.
+#' @param reps Number of bootstrap resamples.
+#' @param compute Computation mode, either `"serial"` or `"parallel"`.
+#' @return A list with elements `mean` and `sterr`.
+.bootMeanSterr <- function (data, func, reps, compute) {
+  boot <- function(i) {
+    sample_data <- data[sample(1:nrow(data), replace = TRUE), ]
+    func(sample_data)
+  } 
+  if (compute == "serial") {
+    boot_values <- unlist(lapply(seq_len(reps), boot))
+  } else {
+    cl <- makeCluster(4)
+    clusterExport(cl, c("data", "func"), envir = environment())
+    boot_values <- unlist(parLapply(cl, seq_len(reps), boot))
+    stopCluster(cl)
+  }
+
+  list(mean=func(data), sterr=sd(boot_values))
+  
+}
+
+#' Construct a `bootstrapWaldCI` Object
+#'
+#' Runs bootstrap resampling for `func` on `data`, builds a parent `waldCI`
+#' object from the point estimate and bootstrap standard error, and returns
+#' a `bootstrapWaldCI` instance.
+#'
+#' @param func Function computing the target statistic on `data`.
+#' @param data Dataset to resample from.
+#' @param reps Number of bootstrap replications (default `100`).
+#' @param level Confidence level strictly between 0 and 1 (default `0.95`).
+#' @param compute Computation mode: `"serial"` or `"parallel"`.
+#' @return A validated `bootstrapWaldCI` object.
+makeBootstrapCI <- function(func, data, reps = 100, level = 0.95, compute = c("serial", "parallel")) {
+  compute <- match.arg(compute)
+
+  est <- .bootMeanSterr(data, func, reps, compute)
+  w <- makeCI(level = level, mean = est$mean, sterr = est$sterr)
+
+  new(
+    "bootstrapWaldCI",
+    w,
+    data = data,
+    func = func,
+    reps = reps,
+    compute = compute
+  )
+}
+```
+
+```{r}
+#' Validate a `bootstrapWaldCI` Object
+#'
+#' Checks that `func` is a function, `data` has at least one row, `reps` is a
+#' single integer greater than or equal to 2, and `compute` is `"serial"` or `"parallel"`.
+#'
+#' @param object A `bootstrapWaldCI` object.
+#' @return `TRUE` if valid, or a character error message otherwise.
+setValidity("bootstrapWaldCI", function(object) {
+  if (!is.function(object@func)) {
+    return("Slot 'func' must be a function.")
+  }
+  if (nrow(object@data) < 1) {
+    return("Slot 'data' must have at least one row.")
+  }
+  if (round(object@reps) != object@reps || length(object@reps) != 1 || is.na(object@reps) || object@reps < 2 || object@reps %% 1 != 0) {
+    return("Slot 'reps' must be a single integer greater than or equal to 2.")
+  }
+  if (!is.character(object@compute) || length(object@compute) != 1 ||
+      is.na(object@compute) || !(object@compute %in% c("serial", "parallel"))) {
+    return("Slot 'compute' must be either 'serial' or 'parallel'.")
+  }
+  return(TRUE)
+})
+```
+
+```{r}
+#' Display a `bootstrapWaldCI` Object
+#'
+#' Calls the parent `waldCI` `show` method and appends bootstrap replicate
+#' count and execution mode.
+#'
+#' @param object A `bootstrapWaldCI` object.
+#' @return Invisibly returns `object`.
+setMethod("show", "bootstrapWaldCI", function(object) {
+  callNextMethod()
+  cat(sprintf(
+    "Bootstrap: reps = %d, compute = \"%s\"\n",
+    as.integer(object@reps), object@compute
+  ))
+  return(invisible(object))
+})
+```
+
+```{r}
+#' Re-run Bootstrap Resampling for a `bootstrapWaldCI` Object
+#'
+#' @param ci A `bootstrapWaldCI` object.
+#' @return A new `bootstrapWaldCI` object computed with the same settings.
+setGeneric("rebootstrap", function(ci) standardGeneric("rebootstrap"))
+setMethod("rebootstrap", signature(ci = "bootstrapWaldCI"), function(ci) {
+  makeBootstrapCI(
+    func = ci@func,
+    data = ci@data,
+    reps = ci@reps,
+    level = ci@level,
+    compute = ci@compute
+  )
+})
+```
+
+b. & c. Sample runs
+
+```{r}
+time_serial1 <- system.time({
+  ci1 <- makeBootstrapCI(function(x) mean(x$y),
+                         ggplot2::diamonds,
+                         reps = 1000,
+                         compute = "serial")
+})
+
+ci1
+rebootstrap(ci1)
+
+time_parallel1 <- system.time({
+  ci1_parallel <- makeBootstrapCI(function(x) mean(x$y),
+                                  ggplot2::diamonds,
+                                  reps = 1000,
+                                  compute = "parallel")
+})
+
+time_serial1
+time_parallel1
+```
+
+```{r}
+dispCoef <- function(data) {
+  lm(mpg ~ cyl + disp + wt, data = data)$coefficients[3]
+}
+
+time_serial2 <- system.time({
+  ci2 <- makeBootstrapCI(dispCoef, mtcars,
+                         reps = 1000,
+                         compute = "serial")
+})
+
+ci2
+rebootstrap(ci2)
+
+time_parallel2 <- system.time({
+  ci2_parallel <- makeBootstrapCI(dispCoef, mtcars,
+                                  reps = 1000,
+                                  compute = "parallel")
+})
+
+time_serial2
+time_parallel2
+```
