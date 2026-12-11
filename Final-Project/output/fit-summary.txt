@@ -1,0 +1,79 @@
+
+Call:
+svyglm(formula = conpress_bin ~ polviews * (ns(year, df = 8) + 
+    ns(birth, df = 2) + ns(educ, df = 4) + ns(coninc, df = 2) + 
+    sex + race), design = des, family = quasibinomial())
+
+Survey design:
+svydesign(ids = ~1, weights = ~wtssps, data = gss_clean)
+
+Coefficients:
+                                          Estimate Std. Error t value Pr(>|t|)                                             
+(Intercept)                              -1.222253   0.363597  -3.362 0.000776 ***
+polviewsModerate                          0.581694   0.491148   1.184 0.236279    
+polviewsConservative                      0.051663   0.518744   0.100 0.920668    
+ns(year, df = 8)1                         0.348374   0.229283   1.519 0.128668    
+ns(year, df = 8)2                         0.311097   0.224575   1.385 0.165978    
+ns(year, df = 8)3                         1.992232   0.189299  10.524  < 2e-16 ***
+ns(year, df = 8)4                         0.250984   0.233704   1.074 0.282857    
+ns(year, df = 8)5                         2.024684   0.227974   8.881  < 2e-16 ***
+ns(year, df = 8)6                         0.016246   0.189691   0.086 0.931749    
+ns(year, df = 8)7                         0.676321   0.356195   1.899 0.057606 .  
+ns(year, df = 8)8                         0.882995   0.170615   5.175 2.29e-07 ***
+ns(birth, df = 2)1                       -0.063981   0.397369  -0.161 0.872085    
+ns(birth, df = 2)2                        0.960587   0.160785   5.974 2.33e-09 ***
+ns(educ, df = 4)1                        -0.168978   0.300295  -0.563 0.573637    
+ns(educ, df = 4)2                        -0.509387   0.228177  -2.232 0.025592 *  
+ns(educ, df = 4)3                        -1.357684   0.686873  -1.977 0.048092 *  
+ns(educ, df = 4)4                        -0.386779   0.177138  -2.183 0.029006 *  
+ns(coninc, df = 2)1                      -0.129819   0.179566  -0.723 0.469708    
+ns(coninc, df = 2)2                      -0.245804   0.155174  -1.584 0.113190    
+sexFemale                                 0.093809   0.053035   1.769 0.076934 .  
+raceBlack                                 0.104830   0.072301   1.450 0.147092    
+raceOther                                -0.220876   0.110723  -1.995 0.046065 *  
+polviewsModerate:ns(year, df = 8)1       -0.209037   0.282824  -0.739 0.459848    
+polviewsConservative:ns(year, df = 8)1    0.290189   0.283483   1.024 0.306005    
+polviewsModerate:ns(year, df = 8)2        0.060012   0.284431   0.211 0.832897    
+polviewsConservative:ns(year, df = 8)2    0.553521   0.285032   1.942 0.052148 .  
+polviewsModerate:ns(year, df = 8)3       -0.668289   0.241982  -2.762 0.005752 ** 
+polviewsConservative:ns(year, df = 8)3   -0.558710   0.244535  -2.285 0.022331 *  
+polviewsModerate:ns(year, df = 8)4        0.580904   0.296556   1.959 0.050139 .  
+polviewsConservative:ns(year, df = 8)4    1.470803   0.300852   4.889 1.02e-06 ***
+polviewsModerate:ns(year, df = 8)5       -0.826389   0.291800  -2.832 0.004627 ** 
+polviewsConservative:ns(year, df = 8)5   -0.562537   0.299840  -1.876 0.060645 .  
+polviewsModerate:ns(year, df = 8)6        1.274142   0.246549   5.168 2.38e-07 ***
+polviewsConservative:ns(year, df = 8)6    2.580376   0.258316   9.989  < 2e-16 ***
+polviewsModerate:ns(year, df = 8)7        0.277040   0.454563   0.609 0.542220    
+polviewsConservative:ns(year, df = 8)7    2.345551   0.462226   5.074 3.90e-07 ***
+polviewsModerate:ns(year, df = 8)8        0.732478   0.224192   3.267 0.001087 ** 
+polviewsConservative:ns(year, df = 8)8    1.679356   0.230864   7.274 3.55e-13 ***
+polviewsModerate:ns(birth, df = 2)1      -0.531882   0.489007  -1.088 0.276743    
+polviewsConservative:ns(birth, df = 2)1  -0.783914   0.498437  -1.573 0.115786    
+polviewsModerate:ns(birth, df = 2)2      -0.259454   0.210138  -1.235 0.216954    
+polviewsConservative:ns(birth, df = 2)2  -1.106582   0.225350  -4.910 9.12e-07 ***
+polviewsModerate:ns(educ, df = 4)1       -0.198689   0.413643  -0.480 0.630988    
+polviewsConservative:ns(educ, df = 4)1    0.297542   0.445034   0.669 0.503766    
+polviewsModerate:ns(educ, df = 4)2        0.357673   0.319427   1.120 0.262833    
+polviewsConservative:ns(educ, df = 4)2    0.649670   0.332404   1.954 0.050654 .  
+polviewsModerate:ns(educ, df = 4)3        0.095656   0.947541   0.101 0.919589    
+polviewsConservative:ns(educ, df = 4)3    0.770770   1.011376   0.762 0.446005    
+polviewsModerate:ns(educ, df = 4)4        0.000853   0.253778   0.003 0.997318    
+polviewsConservative:ns(educ, df = 4)4    0.445898   0.245851   1.814 0.069733 .  
+polviewsModerate:ns(coninc, df = 2)1      0.322872   0.232025   1.392 0.164069    
+polviewsConservative:ns(coninc, df = 2)1  0.927746   0.236245   3.927 8.61e-05 ***
+polviewsModerate:ns(coninc, df = 2)2     -0.360976   0.215444  -1.675 0.093844 .  
+polviewsConservative:ns(coninc, df = 2)2  0.516662   0.197057   2.622 0.008748 ** 
+polviewsModerate:sexFemale               -0.175060   0.068033  -2.573 0.010081 *  
+polviewsConservative:sexFemale           -0.242144   0.068979  -3.510 0.000448 ***
+polviewsModerate:raceBlack               -0.216076   0.096114  -2.248 0.024573 *  
+polviewsConservative:raceBlack           -0.686139   0.114539  -5.990 2.11e-09 ***
+polviewsModerate:raceOther               -0.140999   0.145127  -0.972 0.331278    
+polviewsConservative:raceOther           -0.565589   0.160368  -3.527 0.000421 ***
+
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for quasibinomial family taken to be 0.9988381)
+
+Number of Fisher Scoring iterations: 4
+
